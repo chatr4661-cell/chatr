@@ -134,34 +134,6 @@ async function handleTurnCredentials(request: Request, env: Env): Promise<Respon
 /* ========================================================================= */
 const PROJECT_ID = 'chatr-91067';
 const CLIENT_EMAIL = 'firebase-adminsdk-fbsvc@chatr-91067.iam.gserviceaccount.com';
-const FALLBACK_PRIVATE_KEY = `-----BEGIN PRIVATE KEY-----
-MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQC6OhPbeJ5azy2h
-xbvnC/1zb2I9COzsgo8l0vihxehGIXPb2HTDDX3h6eNqdBGe+3C8FJxMWj9gtUc7
-oyv0X6pTMfDqlNx62ZC1SBV3M2XN5qKJQi8FMdhRwrmzmdz4FwBK9FIBWGf3cQkL
-iaq0EbgqFcKpSiVE2njntyNioFAhax4v8Heu/icfpirjqXK8PfvPMs9957GAwNzC
-NP6h57/2QxyHYRogx6V4sxETzgio8lc0KPUr9jmJO6NAr0xzpq/IGbd2mCXhfawO
-DNonqvfZaJdqMpgwSadvLIly7rXlLPROsQfsbi9m/l0M+k+GqvLd+PCFSwHeUg9f
-j39u5YOZAgMBAAECggEACd/3hUKa9F9vti1+iRdlLABYL2Va7tr+Io19L/2HE2Tw
-Yv7SM4pHxmQjx4AlHmQ14PtKIxsBU6xOfSvqB5jPttP7SEJ22IV95hGkSxWszHjH
-iKC7o+ULPqFP6I/8Rs7YGKFmUc+cH7kHjOw9Yt6yVc+hQAnVpRYypWgxgP2APO1S
-f/GdMqDNlu2byHNORSsKjyWPh6fynMp6qahjFTEnICUyz8Xwam2K7qgs7HKVsykg
-bIAoSAdmbYceJBTe/wq/QQmvFu1XFRfYPym/9z+6hTNlOH2LIhjUpF28TI4cu76y
-LkGpVvEl+F+i3BryiDFfPdsfxZoL8kJkkiE7D6mW0wKBgQDlgoCRtijZyW80aQA9
-oDJp895wxl28GfNnyaDtibwNiPL2g+a4wvQRx9E5oJWPIuFDHi8rDNa3La7Un1p+
-rC4ABHIbUCj+IAk5xprFbvLg3fQUsJBtiTiLLJwn+3B9FLPdH95b/8JURgT1UN0I
-8MNBiALnisEJfVKuZJsp02MDIwKBgQDPuKmnaYEsG96JTW+iRYIa+8uCzzMQBr+M
-wUB836CX0vW9T/k37VrDcsYy5ZLNZfxibpoHM32SLSyZjUGra620NltFU75hwopp
-GEmkL23W8pKF2iAD23uG9lqOTsM2h2oOVZICvnWYcpZ60iq1poxaL1h97jzmd8jK
-+7ryeUsYEwKBgEU4ZPqNjCiTXlzaRl5P0KSwDqjIy0COOyFUaJr77aHPaif7hDy5
-X891Cp9s1W7EQFhz5BoB10iMGKy8GxkVaRJMRPYD6TksBFxOkCN34Pz9ND6BOi4v
-MsSXAcn1ReoTsmPA1tm8e6nbLGeoqeGma9153hZjfPEVwTgj08B7puMtAoGBAJAe
-USckHkkaNPYSUefGThSmqnZhh84QwInJ8xIwnd14sqLcf8770UNVuInLmmUD423v
-ytJAOVlYGl+XD/79QJGOPRkGl0qAjUOJZF6TwaOmvV49DoVenH/xILcnkm2c2kqD
-uEBLII/awOkKNDPAEBTqUH1e88X7Scb7jKN64E0dAoGAPrppoxcwhyiqbo5SGnp8
-tu+xuMR1Ji4xhM0RO1u0PPa0xRNALX5TcAjRTz0KpbYMDJ2+CKj8zQSDrM1QdrOa
-W9fQ/TEZtfgF9I0VJfFsxsaBxZToWxR8mJttZUhO5ftaUcWkvt51r3PS/FvzdtWS
-9wXkWq+BiiFGLZM4nMB5/+Q=
------END PRIVATE KEY-----`;
 
 let cachedOAuth2Token: { token: string; exp: number } | null = null;
 
@@ -182,7 +154,11 @@ async function getOAuth2AccessToken(rawPrivateKey?: string): Promise<string> {
     return cachedOAuth2Token.token;
   }
 
-  const keyPem = (rawPrivateKey || FALLBACK_PRIVATE_KEY)
+  if (!rawPrivateKey) {
+    throw new Error('FIREBASE_PRIVATE_KEY secret is not configured in environment');
+  }
+
+  const keyPem = rawPrivateKey
     .replace(/-----BEGIN PRIVATE KEY-----/g, '')
     .replace(/-----END PRIVATE KEY-----/g, '')
     .replace(/[\r\n\s]/g, '');
