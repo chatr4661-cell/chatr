@@ -93,6 +93,19 @@ export const InstantCallRoom: React.FC = () => {
   const peerConnectionRef = useRef<RTCPeerConnection | null>(null);
   const dataChannelRef = useRef<RTCDataChannel | null>(null);
   const channelRef = useRef<any>(null);
+  const prefetchedTurnPromiseRef = useRef<Promise<RTCIceServer[]> | null>(null);
+
+  // Pre-warm Cloudflare TURN credentials on lobby mount for sub-second call connect
+  useEffect(() => {
+    prefetchedTurnPromiseRef.current = fetch('/api/turn-credentials', { method: 'POST' })
+      .then(async (res) => {
+        if (!res.ok) return [];
+        const data = await res.json();
+        if (!data?.iceServers) return [];
+        return Array.isArray(data.iceServers) ? data.iceServers : [data.iceServers];
+      })
+      .catch(() => []);
+  }, []);
 
   // Signup lead capture on call end
   const [phoneNumber, setPhoneNumber] = useState('');
@@ -193,16 +206,21 @@ export const InstantCallRoom: React.FC = () => {
     ];
     let isTurnRelayAcquired = false;
     try {
-      const turnRes = await fetch('/api/turn-credentials', { method: 'POST' });
-      if (turnRes.ok) {
-        const turnData = await turnRes.json();
-        if (turnData.iceServers) {
-          // Normalize iceServers: Cloudflare Calls returns an object { urls, username, credential }
-          const servers = Array.isArray(turnData.iceServers) ? turnData.iceServers : [turnData.iceServers];
-          iceServers = [...iceServers, ...servers];
-          isTurnRelayAcquired = true;
-          console.log('[WebRTC Relay] Cloudflare TURN credentials acquired (1h TTL). Relay active.');
-        }
+      const turnServers = prefetchedTurnPromiseRef.current
+        ? await prefetchedTurnPromiseRef.current
+        : await fetch('/api/turn-credentials', { method: 'POST' })
+            .then(async (res) => {
+              if (!res.ok) return [];
+              const data = await res.json();
+              if (!data?.iceServers) return [];
+              return Array.isArray(data.iceServers) ? data.iceServers : [data.iceServers];
+            })
+            .catch(() => []);
+
+      if (turnServers.length > 0) {
+        iceServers = [...iceServers, ...turnServers];
+        isTurnRelayAcquired = true;
+        console.log('[WebRTC Relay] Cloudflare TURN credentials acquired (1h TTL). Relay active.');
       }
     } catch (e) {
       console.warn('[WebRTC Relay] TURN endpoint unreachable; proceeding in STUN-only mode.');
