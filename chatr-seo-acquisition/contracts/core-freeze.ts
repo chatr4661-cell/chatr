@@ -107,6 +107,7 @@ export const BUILD_GENERATED_EXCLUSIONS = new Set<string>([
   'src/auth/useFirebasePhoneAuth.tsx',
   'src/components/FirebasePhoneAuth.tsx',
   'src/components/OnboardingDialog.tsx',
+  'src/pages/Index.tsx',
   // QR Web login and mobile camera linking compatibility
   'src/pages/ChatrWeb.tsx',
   'src/pages/QRLogin.tsx',
@@ -123,6 +124,7 @@ export const BUILD_GENERATED_EXCLUSIONS = new Set<string>([
   'src/components/SEOHead.tsx',
   'src/components/FirebasePhoneAuth.tsx',
   'src/components/OnboardingDialog.tsx',
+  'src/pages/Index.tsx',
   'src/components/PhoneAuth.tsx',
   'src/pages/Auth.tsx',
   // Module Control Center & Dynamic Module Visibility

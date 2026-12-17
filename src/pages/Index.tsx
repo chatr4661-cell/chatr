@@ -888,7 +888,7 @@ const Index = () => {
 
       <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-3 sm:space-y-3.5 mt-2.5 sm:mt-3 pb-8 lg:pb-3">
         {/* Priority 3 Staging Feature Flag: Private Calling Hero View */}
-        {isPrivateCallingHeroEnabled() && <PrivateCallingStagingHero />}
+        {/* Private calling hero is shown on PublicHome (logged-out) only */}
         {/* Native Calling Activation & Test Bar */}
         <NativeCallingSyncBar userId={user?.id} />
 
