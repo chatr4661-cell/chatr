@@ -38,8 +38,8 @@ function getCachedActivity(): ActivityItem[] | null {
   try {
     const raw = localStorage.getItem(CACHE_KEY);
     if (!raw) return null;
-    const { data, ts } = JSON.parse(raw);
-    if (Date.now() - ts > CACHE_TTL) return null;
+    const { data } = JSON.parse(raw);
+    if (!Array.isArray(data)) return null;
     return data.map((a: any) => ({ ...a, timestamp: new Date(a.timestamp) }));
   } catch { return null; }
 }
@@ -58,11 +58,17 @@ export const RecentActivity = () => {
 
   useEffect(() => {
     let cancelled = false;
+    const safetyTimer = setTimeout(() => {
+      if (!cancelled) setLoading(false);
+    }, 2500);
 
     const fetchRecentActivity = async () => {
       try {
         const { data: { user } } = await supabase.auth.getUser();
-        if (!user || cancelled) return;
+        if (!user || cancelled) {
+          if (!cancelled) setLoading(false);
+          return;
+        }
 
         // Run both queries in PARALLEL
         const [convResult, callResult] = await Promise.all([
