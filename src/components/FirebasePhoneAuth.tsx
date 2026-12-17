@@ -3,9 +3,10 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Loader2, ArrowLeft, ArrowRight, RefreshCw, CheckCircle } from 'lucide-react';
+import { Loader2, ArrowLeft, ArrowRight, RefreshCw, CheckCircle, Eye, EyeOff, Lock } from 'lucide-react';
 import { CountryCodeSelector } from './CountryCodeSelector';
 import { useFirebasePhoneAuth } from '@/hooks/useFirebasePhoneAuth';
+import { supabase } from '@/integrations/supabase/client';
 import { cn } from '@/lib/utils';
 
 interface OTPInputProps {
@@ -125,7 +126,88 @@ export const FirebasePhoneAuth: React.FC = () => {
 
   const [phoneNumber, setPhoneNumber] = useState('');
   const [countryCode, setCountryCode] = useState('+91');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin');
+  const [localLoading, setLocalLoading] = useState(false);
+  const [localError, setLocalError] = useState<string | null>(null);
   const [otp, setOtp] = useState('');
+
+  const handlePhonePasswordSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLocalError(null);
+    const countryDigits = countryCode.replace(/\D/g, '');
+    let nationalDigits = phoneNumber.replace(/\D/g, '').replace(/^0+/, '');
+    if (nationalDigits.startsWith(countryDigits) && nationalDigits.length > 10) {
+      nationalDigits = nationalDigits.slice(countryDigits.length);
+    }
+    if (nationalDigits.length < 10) {
+      setLocalError('Please enter a valid 10-digit phone number');
+      return;
+    }
+    if (password.length < 6) {
+      setLocalError('Password must be at least 6 characters');
+      return;
+    }
+
+    const fullDigits = `${countryDigits}${nationalDigits}`;
+    const syntheticEmail = `${fullDigits}@chatr.local`;
+    setLocalLoading(true);
+
+    try {
+      if (authMode === 'signin') {
+        const { error: signInError } = await supabase.auth.signInWithPassword({
+          email: syntheticEmail,
+          password,
+        });
+        if (signInError) {
+          setLocalError(
+            signInError.message.includes('Invalid login credentials')
+              ? 'Incorrect phone number or password. New user? Switch to Create Account.'
+              : signInError.message
+          );
+        }
+      } else {
+        const { error: signUpError } = await supabase.auth.signUp({
+          email: syntheticEmail,
+          password,
+          options: {
+            data: {
+              phone_number: `+${fullDigits}`,
+              phone_verified: false,
+            },
+          },
+        });
+        if (signUpError) {
+          setLocalError(signUpError.message);
+        }
+      }
+    } catch (err: any) {
+      setLocalError(err?.message || 'Authentication failed. Please try again.');
+    } finally {
+      setLocalLoading(false);
+    }
+  };
+
+  const handleGoogleSignIn = async () => {
+    setLocalError(null);
+    setLocalLoading(true);
+    try {
+      const { error: oauthError } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo: `${window.location.origin}/auth`,
+        },
+      });
+      if (oauthError) {
+        setLocalError(oauthError.message);
+        setLocalLoading(false);
+      }
+    } catch (err: any) {
+      setLocalError(err?.message || 'Google sign-in failed');
+      setLocalLoading(false);
+    }
+  };
 
   const handlePhoneSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -175,58 +257,137 @@ export const FirebasePhoneAuth: React.FC = () => {
 
         <CardContent className="space-y-6">
           {/* Error Display */}
-          {error && (
+          {(localError || error) && (
             <div className="p-3 bg-destructive/10 border border-destructive/30 rounded-lg text-sm text-destructive">
-              {error}
+              {localError || error}
             </div>
           )}
 
-          {/* Phone Number Input */}
+          {/* Phone Number + Password Input */}
           {step === 'phone' && (
-            <form onSubmit={handlePhoneSubmit} className="space-y-5">
-              <div className="space-y-3">
-                <Label htmlFor="phone" className="text-sm font-medium text-foreground">
-                  Phone Number
-                </Label>
-                <div className="flex gap-3">
-                  <CountryCodeSelector
-                    value={countryCode}
-                    onChange={setCountryCode}
-                  />
-                  <Input
-                    id="phone"
-                    type="tel"
-                    placeholder="Your phone number"
-                    value={phoneNumber}
-                    onChange={(e) => setPhoneNumber(e.target.value.replace(/\D/g, ''))}
-                    className="flex-1 h-14 text-base bg-white border-2 border-gray-200 focus:border-primary rounded-xl transition-all"
-                    required
-                    autoFocus
-                    maxLength={15}
-                  />
-                </div>
-                <p className="text-xs text-muted-foreground">
-                  New users will receive a verification OTP. Existing users login instantly.
-                </p>
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 gap-1 p-1 bg-muted rounded-xl">
+                <button
+                  type="button"
+                  onClick={() => { setAuthMode('signin'); setLocalError(null); }}
+                  className={cn(
+                    'py-2 text-sm font-medium rounded-lg transition-all',
+                    authMode === 'signin'
+                      ? 'bg-background text-foreground shadow-sm'
+                      : 'text-muted-foreground hover:text-foreground'
+                  )}
+                >
+                  Sign In
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setAuthMode('signup'); setLocalError(null); }}
+                  className={cn(
+                    'py-2 text-sm font-medium rounded-lg transition-all',
+                    authMode === 'signup'
+                      ? 'bg-background text-foreground shadow-sm'
+                      : 'text-muted-foreground hover:text-foreground'
+                  )}
+                >
+                  Create Account
+                </button>
               </div>
-              <Button 
-                type="submit" 
-                className="w-full h-14 bg-gradient-to-r from-primary to-primary/80 hover:from-primary/90 hover:to-primary/70 text-white font-semibold text-base rounded-xl shadow-lg hover:shadow-xl transition-all"
-                disabled={loading || phoneNumber.length < 10}
+
+              <form onSubmit={handlePhonePasswordSubmit} className="space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor="phone" className="text-sm font-medium text-foreground">
+                    Phone Number
+                  </Label>
+                  <div className="flex gap-3">
+                    <CountryCodeSelector
+                      value={countryCode}
+                      onChange={setCountryCode}
+                    />
+                    <Input
+                      id="phone"
+                      type="tel"
+                      placeholder="Your phone number"
+                      value={phoneNumber}
+                      onChange={(e) => setPhoneNumber(e.target.value.replace(/\D/g, ''))}
+                      className="flex-1 h-12 text-base bg-white border-2 border-gray-200 focus:border-primary rounded-xl transition-all"
+                      required
+                      autoFocus
+                      maxLength={15}
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="password" className="text-sm font-medium text-foreground">
+                    Password
+                  </Label>
+                  <div className="relative">
+                    <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                    <Input
+                      id="password"
+                      type={showPassword ? 'text' : 'password'}
+                      placeholder={authMode === 'signup' ? 'Create a password (min 6 chars)' : 'Enter your password'}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      className="h-12 pl-10 pr-10 text-base bg-white border-2 border-gray-200 focus:border-primary rounded-xl transition-all"
+                      required
+                      minLength={6}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((prev) => !prev)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                      aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    >
+                      {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
+                  </div>
+                </div>
+
+                <Button
+                  type="submit"
+                  className="w-full h-12 bg-gradient-to-r from-primary to-primary/80 hover:from-primary/90 hover:to-primary/70 text-white font-semibold text-base rounded-xl shadow-lg hover:shadow-xl transition-all"
+                  disabled={localLoading || loading || phoneNumber.length < 10 || password.length < 6}
+                >
+                  {localLoading || loading ? (
+                    <>
+                      <Loader2 className="mr-2 h-5 w-5 animate-spin" />
+                      {authMode === 'signin' ? 'Signing in...' : 'Creating account...'}
+                    </>
+                  ) : (
+                    <>
+                      {authMode === 'signin' ? 'Sign In' : 'Create Account'}
+                      <ArrowRight className="ml-2 h-5 w-5" />
+                    </>
+                  )}
+                </Button>
+              </form>
+
+              <div className="relative py-1">
+                <div className="absolute inset-0 flex items-center">
+                  <span className="w-full border-t border-border" />
+                </div>
+                <div className="relative flex justify-center text-xs uppercase">
+                  <span className="bg-card px-2 text-muted-foreground">or</span>
+                </div>
+              </div>
+
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handleGoogleSignIn}
+                disabled={localLoading || loading}
+                className="w-full h-12 rounded-xl font-medium"
               >
-                {loading ? (
-                  <>
-                    <Loader2 className="mr-2 h-5 w-5 animate-spin" />
-                    Checking...
-                  </>
-                ) : (
-                  <>
-                    Continue
-                    <ArrowRight className="ml-2 h-5 w-5" />
-                  </>
-                )}
+                <svg className="mr-2 h-4 w-4" viewBox="0 0 24 24" aria-hidden="true">
+                  <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z" />
+                  <path fill="#34A853" d="M12 24c3.3 0 6.08-1.09 8.1-2.96l-3.88-3.05c-1.09.73-2.48 1.16-4.22 1.16-3.24 0-5.99-2.19-6.97-5.13H1.03v3.14C3.05 21.18 7.21 24 12 24Z" />
+                  <path fill="#FBBC05" d="M5.03 14.02c-.25-.73-.39-1.52-.39-2.32s.14-1.59.39-2.32V6.24H1.03C.37 7.56 0 9.04 0 10.7s.37 3.14 1.03 4.46l4-3.14Z" />
+                  <path fill="#EA4335" d="M12 4.75c1.79 0 3.4.62 4.67 1.83l3.5-3.5C18.07 1.19 15.3 0 12 0 7.21 0 3.05 2.82 1.03 6.24l4 3.14c.98-2.94 3.73-5.13 6.97-5.13Z" />
+                </svg>
+                Continue with Google
               </Button>
-            </form>
+            </div>
           )}
 
           {/* OTP Verification (New Users Only) */}
