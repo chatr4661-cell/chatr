@@ -68,32 +68,30 @@ export const PrivateCallingStagingHero: React.FC = () => {
   };
 
   return (
-    <div className="w-full max-w-4xl mx-auto px-4 py-8 sm:py-12">
+    <div className="w-full max-w-3xl mx-auto px-4 py-4 sm:py-6">
       {/* Privacy Anchor Badge */}
-      <div className="flex justify-center mb-6">
-        <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-xs sm:text-sm font-semibold shadow-xs">
-          <ShieldCheck className="w-4 h-4 text-emerald-500" />
+      <div className="flex justify-center mb-3">
+        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-xs font-semibold shadow-xs">
+          <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
           <span>Zero-Contact Calling • No Phone Number Exchanged</span>
         </div>
       </div>
 
       {/* Main Staging Headline */}
-      <div className="text-center space-y-4 mb-8">
-        <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-foreground leading-tight">
-          Call Anyone Privately.
-          <br />
+      <div className="text-center space-y-2 mb-4">
+        <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground leading-tight">
+          Call Anyone Privately.{' '}
           <span className="bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-600 bg-clip-text text-transparent">
             Without Sharing Your Phone Number.
           </span>
         </h1>
-        <p className="text-base sm:text-lg text-muted-foreground max-w-2xl mx-auto">
-          Instant 48kHz HD Audio & Video. No app download. No contact saving required.
-          Works directly in Mobile Chrome, Safari & Desktop.
+        <p className="text-xs sm:text-sm text-muted-foreground max-w-xl mx-auto">
+          Instant 48kHz HD Audio & Video. No app download. Works in Mobile Chrome, Safari & Desktop.
         </p>
       </div>
 
       {/* Interactive Call Link Generator Card */}
-      <div className="bg-card border border-border/80 shadow-2xl rounded-3xl p-6 sm:p-8 max-w-2xl mx-auto backdrop-blur-xl relative overflow-hidden">
+      <div className="bg-card border border-border/80 shadow-xl rounded-2xl p-4 sm:p-5 max-w-xl mx-auto backdrop-blur-xl relative overflow-hidden">
         <div className="absolute top-0 right-0 w-40 h-40 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
         <div className="absolute bottom-0 left-0 w-40 h-40 bg-teal-500/10 rounded-full blur-3xl pointer-events-none" />
 
@@ -121,10 +119,10 @@ export const PrivateCallingStagingHero: React.FC = () => {
           </div>
 
           {/* Primary Action Buttons */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
             <button
               onClick={handleStartCall}
-              className="w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-sm sm:text-base shadow-lg shadow-emerald-900/20 flex items-center justify-center gap-2 transition"
+              className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-sm shadow-md shadow-emerald-900/20 flex items-center justify-center gap-2 transition"
             >
               <PhoneCall className="w-4 h-4" />
               <span>Start Private Call</span>
