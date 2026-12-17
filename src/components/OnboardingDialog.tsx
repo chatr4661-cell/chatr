@@ -46,6 +46,7 @@ export const OnboardingDialog = ({ isOpen, userId, onComplete, onSkip }: Onboard
   const [referralCode, setReferralCode] = useState("");
   const [existingEmail, setExistingEmail] = useState("");
   const [existingPhone, setExistingPhone] = useState("");
+  const [pin, setPin] = useState("");
   const [referrerId, setReferrerId] = useState<string | null>(null);
   const { toast } = useToast();
 
@@ -214,6 +215,15 @@ export const OnboardingDialog = ({ isOpen, userId, onComplete, onSkip }: Onboard
       toast({
         title: "Invalid Phone Number",
         description: "Please enter a valid phone number with at least 10 digits",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (pin.length < 4 || pin.length > 6) {
+      toast({
+        title: "PIN Required",
+        description: "Please create a 4 to 6 digit PIN to secure your account",
         variant: "destructive",
       });
       return;
@@ -455,6 +465,20 @@ export const OnboardingDialog = ({ isOpen, userId, onComplete, onSkip }: Onboard
               {existingPhone && (
                 <p className="text-xs text-muted-foreground">Phone from your sign-in method</p>
               )}
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="pin">Create Security PIN (4–6 digits) *</Label>
+              <Input
+                id="pin"
+                type="password"
+                inputMode="numeric"
+                value={pin}
+                onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                placeholder="Enter 4–6 digit PIN"
+                maxLength={6}
+                required
+              />
             </div>
 
             <div className="space-y-2">

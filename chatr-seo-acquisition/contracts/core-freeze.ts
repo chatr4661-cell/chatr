@@ -106,6 +106,7 @@ export const BUILD_GENERATED_EXCLUSIONS = new Set<string>([
   'src/integrations/supabase/client.ts',
   'src/auth/useFirebasePhoneAuth.tsx',
   'src/components/FirebasePhoneAuth.tsx',
+  'src/components/OnboardingDialog.tsx',
   // QR Web login and mobile camera linking compatibility
   'src/pages/ChatrWeb.tsx',
   'src/pages/QRLogin.tsx',
