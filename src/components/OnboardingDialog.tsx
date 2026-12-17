@@ -38,7 +38,7 @@ export const OnboardingDialog = ({ isOpen, userId, onComplete, onSkip }: Onboard
   const [claimingHandle, setClaimingHandle] = useState(false);
   const [email, setEmail] = useState("");
   const [phoneNumber, setPhoneNumber] = useState("");
-  const [countryCode, setCountryCode] = useState("+1");
+  const [countryCode, setCountryCode] = useState("+91");
   const [statusMessage, setStatusMessage] = useState("Hey there! I'm using chatr.chat");
   const [avatarUrl, setAvatarUrl] = useState("");
   const [uploading, setUploading] = useState(false);
@@ -446,11 +446,30 @@ export const OnboardingDialog = ({ isOpen, userId, onComplete, onSkip }: Onboard
             <div className="space-y-2">
               <Label htmlFor="phone">Phone Number *</Label>
               <div className="flex gap-2">
-                <CountryCodeSelector 
-                  value={countryCode} 
-                  onChange={setCountryCode}
+                <select
+                  aria-label="Country code"
+                  value={countryCode}
+                  onChange={(e) => setCountryCode(e.target.value)}
                   disabled={!!existingPhone}
-                />
+                  className="h-10 rounded-md border border-input bg-background px-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-ring disabled:opacity-50"
+                >
+                  <option value="+91">🇮🇳 +91</option>
+                  <option value="+1">🇺🇸 +1</option>
+                  <option value="+44">🇬🇧 +44</option>
+                  <option value="+971">🇦🇪 +971</option>
+                  <option value="+65">🇸🇬 +65</option>
+                  <option value="+61">🇦🇺 +61</option>
+                  <option value="+49">🇩🇪 +49</option>
+                  <option value="+33">🇫🇷 +33</option>
+                  <option value="+81">🇯🇵 +81</option>
+                  <option value="+966">🇸🇦 +966</option>
+                  <option value="+974">🇶🇦 +974</option>
+                  <option value="+60">🇲🇾 +60</option>
+                  <option value="+62">🇮🇩 +62</option>
+                  <option value="+55">🇧🇷 +55</option>
+                  <option value="+27">🇿🇦 +27</option>
+                  <option value="+234">🇳🇬 +234</option>
+                </select>
                 <Input
                   id="phone"
                   type="tel"
