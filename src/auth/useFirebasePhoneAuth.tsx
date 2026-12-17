@@ -152,7 +152,7 @@ export const useFirebasePhoneAuth = (): UseFirebasePhoneAuthReturn => {
       console.error('[Firebase Native] OTP error:', err);
       setFailedAttempts(prev => prev + 1);
 
-      let msg = 'Failed to send OTP';
+      let msg = err?.code ? `Failed to send OTP (${err.code})` : 'Failed to send OTP';
       const code: string = err?.code || err?.message || '';
       if (/invalid.*phone|phone.*invalid/i.test(code)) {
         msg = 'Invalid phone number';
@@ -185,10 +185,16 @@ export const useFirebasePhoneAuth = (): UseFirebasePhoneAuthReturn => {
         recaptchaVerifierRef.current = new RecaptchaVerifier(auth, 'recaptcha-container', {
           size: failedAttempts >= 2 ? 'normal' : 'invisible',
         });
-        await recaptchaVerifierRef.current.render();
+        await Promise.race([
+          recaptchaVerifierRef.current.render(),
+          new Promise((_, reject) => setTimeout(() => reject(new Error('auth/captcha-check-failed')), 12000)),
+        ]);
       }
 
-      const confirmationResult = await signInWithPhoneNumber(auth, phone, recaptchaVerifierRef.current);
+      const confirmationResult = await Promise.race([
+        signInWithPhoneNumber(auth, phone, recaptchaVerifierRef.current),
+        new Promise<never>((_, reject) => setTimeout(() => reject(new Error('auth/network-request-failed')), 15000)),
+      ]);
       confirmationResultRef.current = confirmationResult;
       
       setStep('otp');
@@ -202,7 +208,7 @@ export const useFirebasePhoneAuth = (): UseFirebasePhoneAuthReturn => {
       console.error('[Firebase] OTP error:', err);
       setFailedAttempts(prev => prev + 1);
       
-      let msg = 'Failed to send OTP';
+      let msg = err?.code ? `Failed to send OTP (${err.code})` : 'Failed to send OTP';
       let waitTime = 0;
       
       if (err.code === 'auth/invalid-phone-number') {
