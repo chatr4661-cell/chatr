@@ -269,6 +269,14 @@ export const OnboardingDialog = ({ isOpen, userId, onComplete, onSkip }: Onboard
         return;
       }
 
+      // Persist phone_number and pin_set to auth user metadata as well
+      await supabase.auth.updateUser({
+        data: {
+          phone_number: fullPhoneNumber,
+          pin_set: true,
+        },
+      }).catch(() => {});
+
       await supabase.from('onboarding_progress').insert({
         user_id: userId,
         step_name: 'basic_profile',
