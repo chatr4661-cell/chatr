@@ -17,9 +17,9 @@ export const PRODUCTION_ORIGIN = 'https://chatr.chat';
 export const SITE_NAME = 'Chatr+';
 export const ORGANIZATION_NAME = 'Talentxcel Services Pvt Ltd';
 
-export const DEFAULT_TITLE = 'CHATR — Messaging, Video Calls, AI Tools & Live Translation';
+export const DEFAULT_TITLE = 'Chatr+ — Free Wi-Fi Calling & Video Links (Not Chatr Mobile)';
 export const DEFAULT_DESCRIPTION =
-  'Chat, make free HD voice and video calls, explore AI tools, and translate conversations in real time across Indian regional languages on CHATR. Free phone-number sign in with zero passwords.';
+  'Call family worldwide on Wi-Fi without SIM minutes, roaming, or app downloads. Free HD video call links & live translation. Independent app — not Chatr Mobile.';
 
 /** Real asset committed in /public. */
 export const DEFAULT_OG_IMAGE = '/chatr-logo.png';

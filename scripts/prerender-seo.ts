@@ -62,8 +62,21 @@ const HUBS: Array<[string, string]> = [
   ['/chatr/translate', 'Call translation language pairs'],
 ];
 
+/**
+ * Consolidate city-variant translation routes (/chatr/translate/<pair>/<city>)
+ * to their core language-pair hub (/chatr/translate/<pair>) to stop keyword
+ * cannibalization and concentrate ranking authority.
+ */
+const resolveCanonicalTargetPath = (path: string): string => {
+  const translateCityMatch = path.match(/^(\/chatr\/translate\/[^/]+)\/[^/]+$/);
+  if (translateCityMatch) {
+    return translateCityMatch[1];
+  }
+  return path;
+};
+
 const renderHead = (target: Target) => {
-  const canonical = `${ORIGIN}${target.path}`;
+  const canonical = `${ORIGIN}${resolveCanonicalTargetPath(target.path)}`;
   return [
     `<title>${escapeHtml(target.title)}</title>`,
     `<meta name="description" content="${escapeHtml(target.description)}" />`,

@@ -436,6 +436,59 @@ async function handleProfileSSR(request: Request, env: Env, handle: string): Pro
 }
 
 /* ========================================================================= */
+/* 3B. DYNAMIC OPENGRAPH METADATA FOR INSTANT CALL ROOMS (/call/:roomId)     */
+/* ========================================================================= */
+async function handleCallRoomSSR(request: Request, env: Env, roomPath: string): Promise<Response> {
+  const shellReq = new Request(new URL('/index.html', request.url), request);
+  const shellRes = await env.ASSETS.fetch(shellReq);
+  if (!shellRes.ok) {
+    return shellRes;
+  }
+
+  let html = await shellRes.text();
+  const url = `${ORIGIN}${roomPath}`;
+  const title = 'Join Private HD Video Call on Chatr+ — No App Needed';
+  const description =
+    'Tap to join this encrypted 1-on-1 audio & video call directly in your browser. Zero app download, no signup, no phone number required.';
+  const image = `${ORIGIN}/assets/chatrplus-og-banner.png`;
+
+  const injection = `
+    <title>${escapeHtml(title)}</title>
+    <meta name="description" content="${escapeHtml(description)}" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Chatr+" />
+    <meta property="og:title" content="${escapeHtml(title)}" />
+    <meta property="og:description" content="${escapeHtml(description)}" />
+    <meta property="og:url" content="${escapeHtml(url)}" />
+    <meta property="og:image" content="${escapeHtml(image)}" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="${escapeHtml(title)}" />
+    <meta name="twitter:description" content="${escapeHtml(description)}" />
+    <meta name="twitter:image" content="${escapeHtml(image)}" />
+  `;
+
+  html = html
+    .replace(/<title>[\s\S]*?<\/title>/i, '')
+    .replace(/<meta[^>]*name="description"[^>]*>/gi, '')
+    .replace(/<meta[^>]*name="robots"[^>]*>/gi, '')
+    .replace(/<meta[^>]*property="og:[^"]*"[^>]*>/gi, '')
+    .replace(/<meta[^>]*name="twitter:[^"]*"[^>]*>/gi, '');
+  html = html.replace(/<\/head>/i, `${injection}\n</head>`);
+
+  return new Response(html, {
+    status: 200,
+    headers: {
+      'content-type': 'text/html; charset=utf-8',
+      'x-robots-tag': 'noindex, nofollow',
+      'cache-control': 'public, max-age=300, s-maxage=3600',
+    },
+  });
+}
+
+/* ========================================================================= */
 /* 4. SCHEDULED CRON TRIGGERS (10-minute queue execution)                    */
 /* ========================================================================= */
 async function processScheduledJobs(env: Env): Promise<void> {
@@ -480,6 +533,11 @@ export default {
 
     if (path === '/api/fcm-notify' || path === '/api/fcm-notify/') {
       return handleFcmNotify(request, env);
+    }
+
+    // Dynamic OpenGraph preview cards for shared call room links (/call/:roomId, /meet/:roomId)
+    if (path.startsWith('/call/') || path.startsWith('/meet/')) {
+      return handleCallRoomSSR(request, env, path);
     }
 
     // Profile handle SEO injection (single-segment paths like /alice, /bob)
