@@ -392,8 +392,8 @@ async function handleProfileSSR(request: Request, env: Env, handle: string): Pro
 
   const data = await fetchProfileData(handle, supabaseUrl, supabaseKey).catch(() => null);
 
-  // Fetch the SPA shell index.html from static assets
-  const shellReq = new Request(new URL('/index.html', request.url), request);
+  // Fetch the SPA shell from static assets ('/' avoids Cloudflare's 307 /index.html -> / redirect)
+  const shellReq = new Request(new URL('/', request.url), { method: 'GET', headers: request.headers });
   const shellRes = await env.ASSETS.fetch(shellReq);
   if (!shellRes.ok) {
     return shellRes;
@@ -439,7 +439,8 @@ async function handleProfileSSR(request: Request, env: Env, handle: string): Pro
 /* 3B. DYNAMIC OPENGRAPH METADATA FOR INSTANT CALL ROOMS (/call/:roomId)     */
 /* ========================================================================= */
 async function handleCallRoomSSR(request: Request, env: Env, roomPath: string): Promise<Response> {
-  const shellReq = new Request(new URL('/index.html', request.url), request);
+  // Fetch '/' instead of '/index.html' so Cloudflare Workers Static Assets returns 200 (not 307 -> /)
+  const shellReq = new Request(new URL('/', request.url), { method: 'GET', headers: request.headers });
   const shellRes = await env.ASSETS.fetch(shellReq);
   if (!shellRes.ok) {
     return shellRes;

@@ -168,7 +168,7 @@ export const FirebasePhoneAuth: React.FC = () => {
           );
         }
       } else {
-        const { error: signUpError } = await supabase.auth.signUp({
+        const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
           email: syntheticEmail,
           password,
           options: {
@@ -180,6 +180,8 @@ export const FirebasePhoneAuth: React.FC = () => {
         });
         if (signUpError) {
           setLocalError(signUpError.message);
+        } else if (signUpData?.user && !signUpData?.session) {
+          setLocalError('Account created, but email confirmation is blocking login. Please use "Continue with Google" for instant access.');
         }
       }
     } catch (err: any) {
