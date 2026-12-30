@@ -28,12 +28,14 @@ import {
   fetchDecisionFeed,
   fetchDecisionPostById,
   getCurrentUserId,
+  postDecisionComment,
   subscribeToDecisionRealtime,
   submitDecisionVote,
   toggleDecisionFollow,
   toggleDecisionReaction,
   toggleDecisionSave,
 } from './decideService';
+import { computeTotalSavedInr, formatInr } from './verdict';
 import { DecisionCard } from './components/DecisionCard';
 import { CreateDecisionModal } from './components/CreateDecisionModal';
 import { DecisionDetailModal } from './components/DecisionDetailModal';
@@ -119,7 +121,8 @@ export const DecidePage: React.FC = () => {
   const handleVote = async (
     targetPostId: string,
     optionId?: string | null,
-    ratingValue?: number | null
+    ratingValue?: number | null,
+    reason?: string
   ) => {
     if (!currentUserId) {
       toast.error('Please sign in to vote');
@@ -128,16 +131,29 @@ export const DecidePage: React.FC = () => {
     }
     try {
       await submitDecisionVote({ postId: targetPostId, optionId, ratingValue });
-      toast.success('Vote recorded!');
+      if (reason && reason.trim().length > 0) {
+        const opted = posts
+          .find((p) => p.id === targetPostId)
+          ?.options.find((o) => o.id === optionId);
+        const prefix = opted ? `[Voted: ${opted.label}] ` : '';
+        await postDecisionComment({
+          postId: targetPostId,
+          body: `${prefix}${reason.trim()}`,
+        }).catch(() => {});
+      }
+      toast.success(reason ? 'Vote & reason posted!' : 'Vote recorded!');
       await loadFeed();
       if (selectedPost?.id === targetPostId) {
         const refreshed = await fetchDecisionPostById(targetPostId);
         if (refreshed.post) setSelectedPost(refreshed.post);
+        setSelectedComments(refreshed.comments);
       }
     } catch (err: any) {
       toast.error(err?.message || 'Could not submit vote');
     }
   };
+
+  const totalSavedInr = computeTotalSavedInr(posts);
 
   const handleReaction = async (
     targetPostId: string,
@@ -218,7 +234,7 @@ export const DecidePage: React.FC = () => {
                 <span>CHATR DECIDE</span>
               </h1>
               <p className="text-[11px] text-muted-foreground truncate">
-                Don&apos;t decide alone. Ask CHATR.
+                Stop impulse buying. Put your cart on trial.
               </p>
             </div>
           </div>
@@ -259,6 +275,25 @@ export const DecidePage: React.FC = () => {
       </header>
 
       <main className="max-w-4xl mx-auto px-4 pt-4 space-y-4">
+        {/* Impulse-Check / Savings Strip (strictly computed from real rejected decisions) */}
+        <div className="rounded-2xl border border-emerald-500/25 bg-gradient-to-r from-emerald-500/10 via-card to-primary/10 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+          <div className="text-xs sm:text-sm">
+            <span className="font-bold text-foreground">CHATR Plaza</span>
+            <span className="text-muted-foreground">
+              {' '}
+              — Yes/No votes require a quick reason before you pay.
+            </span>
+          </div>
+          <div className="flex items-center gap-3 text-xs font-semibold shrink-0">
+            <span className="text-emerald-700 dark:text-emerald-400">
+              {totalSavedInr > 0 ? `${formatInr(totalSavedInr)} saved` : '₹0 saved so far'}
+            </span>
+            <span className="text-muted-foreground">
+              • {posts.length} {posts.length === 1 ? 'trial' : 'trials'}
+            </span>
+          </div>
+        </div>
+
         {/* Search + Gamification Bar */}
         <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center">
           <div className="relative flex-1">

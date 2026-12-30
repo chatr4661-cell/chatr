@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
 import type { DecisionPost } from '../types';
 import { fetchUserConversationsForShare, shareDecisionToConversation } from '../decideService';
+import { buildViralVerdictShareText } from '../verdict';
 
 interface ShareDecisionModalProps {
   post: DecisionPost | null;
@@ -43,9 +44,7 @@ export const ShareDecisionModal: React.FC<ShareDecisionModalProps> = ({ post, on
   };
 
   const handleWhatsApp = () => {
-    const text = encodeURIComponent(
-      `Don't decide alone. Help me decide on CHATR:\n"${post.question}"\n${shareUrl}`
-    );
+    const text = encodeURIComponent(buildViralVerdictShareText(post, shareUrl));
     window.open(`https://api.whatsapp.com/send?text=${text}`, '_blank', 'noopener,noreferrer');
   };
 

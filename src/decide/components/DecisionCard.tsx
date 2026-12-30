@@ -17,16 +17,27 @@ import {
 } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
-import type { DecisionComment, DecisionEmoji, DecisionPost } from '../types';
+import type { DecisionComment, DecisionEmoji, DecisionOption, DecisionPost } from '../types';
 import { DECISION_REACTIONS } from '../types';
 import { generateSIDecisionSummary } from '../siAssistant';
+import {
+  computeDecisionVerdict,
+  QUICK_REASONS_NO,
+  QUICK_REASONS_YES,
+} from '../verdict';
 
 interface DecisionCardProps {
   post: DecisionPost;
   comments?: DecisionComment[];
   currentUserId?: string | null;
-  onVote: (postId: string, optionId?: string | null, ratingValue?: number | null) => Promise<void>;
+  onVote: (
+    postId: string,
+    optionId?: string | null,
+    ratingValue?: number | null,
+    reason?: string
+  ) => Promise<void>;
   onReaction: (postId: string, emoji: DecisionEmoji, currentlyReacted: boolean) => Promise<void>;
   onSave: (postId: string, currentlySaved: boolean) => Promise<void>;
   onFollow: (postId: string, currentlyFollowed: boolean) => Promise<void>;
@@ -65,6 +76,9 @@ export const DecisionCard: React.FC<DecisionCardProps> = ({
 }) => {
   const [voting, setVoting] = useState(false);
   const [showSI, setShowSI] = useState(false);
+  const [pendingReasonOption, setPendingReasonOption] = useState<DecisionOption | null>(null);
+  const [reasonText, setReasonText] = useState('');
+  const [reasonError, setReasonError] = useState<string | null>(null);
 
   const isExpired = useMemo(() => {
     if (!post.expires_at) return false;
@@ -75,6 +89,7 @@ export const DecisionCard: React.FC<DecisionCardProps> = ({
   const isAuthor = Boolean(currentUserId && post.author_id === currentUserId);
   const hasVoted = Boolean(post.my_vote?.option_id || post.my_vote?.rating_value);
   const showResults = hasVoted || isClosed || post.total_votes > 0;
+  const verdict = useMemo(() => computeDecisionVerdict(post), [post]);
 
   const siSummary = useMemo(
     () => (showSI ? generateSIDecisionSummary(post, comments) : null),
@@ -83,6 +98,18 @@ export const DecisionCard: React.FC<DecisionCardProps> = ({
 
   const handleVoteClick = async (optionId?: string | null, ratingValue?: number | null) => {
     if (isClosed || voting) return;
+
+    // Wallet-Please-Wait mechanic: Yes/No purchase trials require a short 1-line reason
+    if (post.poll_type === 'yes_no' && optionId) {
+      const opt = post.options.find((o) => o.id === optionId);
+      if (opt) {
+        setPendingReasonOption(opt);
+        setReasonText('');
+        setReasonError(null);
+        return;
+      }
+    }
+
     setVoting(true);
     try {
       await onVote(post.id, optionId, ratingValue);
@@ -91,9 +118,28 @@ export const DecisionCard: React.FC<DecisionCardProps> = ({
     }
   };
 
+  const handleConfirmReasonVote = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!pendingReasonOption) return;
+    const trimmed = reasonText.trim();
+    if (trimmed.length < 5) {
+      setReasonError('Please share a quick reason (at least 5 characters) — help them pause before paying!');
+      return;
+    }
+    setVoting(true);
+    setReasonError(null);
+    try {
+      await onVote(post.id, pendingReasonOption.id, null, trimmed);
+      setPendingReasonOption(null);
+      setReasonText('');
+    } finally {
+      setVoting(false);
+    }
+  };
+
   const timeLabel = isClosed
-    ? 'Closed'
-    : `Ends ${formatDistanceToNow(new Date(post.expires_at), { addSuffix: true })}`;
+    ? 'Cooling-off ended'
+    : `Cooling-off ends ${formatDistanceToNow(new Date(post.expires_at), { addSuffix: true })}`;
 
   const VisibilityIcon =
     post.visibility === 'public' ? Globe : post.visibility === 'friends' ? Users : Lock;
@@ -145,7 +191,19 @@ export const DecisionCard: React.FC<DecisionCardProps> = ({
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex items-center gap-1.5 shrink-0 flex-wrap justify-end">
+          {verdict !== 'PENDING' && (
+            <span
+              className={cn(
+                'text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full border',
+                verdict === 'APPROVED' && 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30',
+                verdict === 'REJECTED' && 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30',
+                verdict === 'DEADLOCKED' && 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30'
+              )}
+            >
+              {verdict === 'APPROVED' ? '✅ APPROVED' : verdict === 'REJECTED' ? '❌ REJECTED' : '⚖️ DEADLOCKED'}
+            </span>
+          )}
           <span
             className={cn(
               'text-[10px] font-semibold px-2 py-0.5 rounded-full capitalize',
@@ -377,6 +435,60 @@ export const DecisionCard: React.FC<DecisionCardProps> = ({
           </Button>
         )}
       </div>
+
+      {/* Mandatory Reason Prompt (Wallet, Please Wait mechanic) */}
+      {pendingReasonOption && (
+        <form
+          onSubmit={handleConfirmReasonVote}
+          className="mx-4 mb-3 rounded-xl border-2 border-primary/30 bg-primary/5 p-3.5 space-y-2.5"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs font-bold text-foreground">
+              Why are you voting <span className="text-primary">&quot;{pendingReasonOption.label}&quot;</span>?
+            </p>
+            <button
+              type="button"
+              onClick={() => setPendingReasonOption(null)}
+              className="text-[11px] text-muted-foreground hover:text-foreground"
+            >
+              Cancel
+            </button>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {(/\bno\b|\bskip\b|\breject\b/i.test(pendingReasonOption.label)
+              ? QUICK_REASONS_NO
+              : QUICK_REASONS_YES
+            ).map((chip) => (
+              <button
+                key={chip}
+                type="button"
+                onClick={() => {
+                  setReasonText(chip);
+                  setReasonError(null);
+                }}
+                className="text-[11px] px-2.5 py-1 rounded-full bg-background border border-border hover:border-primary text-foreground transition"
+              >
+                {chip}
+              </button>
+            ))}
+          </div>
+          <Input
+            placeholder="Write a 1-line honest reason (required)..."
+            value={reasonText}
+            onChange={(e) => {
+              setReasonText(e.target.value);
+              if (reasonError) setReasonError(null);
+            }}
+            className="h-9 text-xs bg-background"
+            maxLength={300}
+            autoFocus
+          />
+          {reasonError && <p className="text-[11px] text-destructive font-medium">{reasonError}</p>}
+          <Button type="submit" disabled={voting} size="sm" className="w-full rounded-lg text-xs font-bold">
+            {voting ? 'Submitting...' : 'Submit Vote & Reason'}
+          </Button>
+        </form>
+      )}
 
       {/* SI Decision Assistant Toggle & Summary */}
       <div className="px-4 pb-3">

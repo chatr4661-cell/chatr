@@ -2,6 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { detectMerchant, isValidProductUrl } from './productExtractor';
 import { generateSIDecisionSummary } from './siAssistant';
+import {
+  buildViralVerdictShareText,
+  computeDecisionVerdict,
+  computeTotalSavedInr,
+  parseInrPrice,
+} from './verdict';
 import type { DecisionPost } from './types';
 
 test('detectMerchant identifies supported e-commerce stores', () => {
@@ -128,4 +134,53 @@ test('SI Decision Summary refuses to declare consensus with fewer than 5 votes',
   const summary = generateSIDecisionSummary(lowVotePost, []);
   assert.ok(summary.headline.toLowerCase().includes('too early'));
   assert.ok(summary.recommendation.includes('will not declare a consensus'));
+});
+
+test('Verdict helpers compute APPROVED, REJECTED, DEADLOCKED, PENDING and real INR savings', () => {
+  assert.equal(parseInrPrice('₹1,499'), 1499);
+  assert.equal(parseInrPrice('Rs. 2,500'), 2500);
+  assert.equal(parseInrPrice(null), null);
+
+  const makePost = (yes: number, no: number, price?: string): DecisionPost => ({
+    id: `p-${yes}-${no}`,
+    author_id: 'u1',
+    question: 'Should I buy this jacket?',
+    poll_type: 'yes_no',
+    category: 'shopping',
+    visibility: 'public',
+    is_anonymous: false,
+    allow_option_suggestions: true,
+    status: 'open',
+    product_price: price,
+    total_votes: yes + no,
+    total_comments: 0,
+    total_reactions: 0,
+    total_saves: 0,
+    expires_at: new Date(Date.now() + 86400000).toISOString(),
+    created_at: new Date().toISOString(),
+    options: [
+      { id: 'y', post_id: 'p', label: 'YES — Buy it', position: 0, vote_count: yes },
+      { id: 'n', post_id: 'p', label: 'NO — Skip it', position: 1, vote_count: no },
+    ],
+    reactions: [],
+    saved_by_me: false,
+    followed_by_me: false,
+  });
+
+  assert.equal(computeDecisionVerdict(makePost(2, 1, '₹999')), 'PENDING');
+  assert.equal(computeDecisionVerdict(makePost(4, 1, '₹999')), 'APPROVED');
+  assert.equal(computeDecisionVerdict(makePost(1, 5, '₹2,499')), 'REJECTED');
+  assert.equal(computeDecisionVerdict(makePost(3, 3, '₹1,000')), 'DEADLOCKED');
+
+  const totalSaved = computeTotalSavedInr([
+    makePost(4, 1, '₹999'),   // APPROVED -> not saved
+    makePost(1, 5, '₹2,499'), // REJECTED -> saved
+    makePost(0, 6, '₹1,501'), // REJECTED -> saved
+    makePost(0, 2, '₹5,000'), // PENDING  -> not saved
+  ]);
+  assert.equal(totalSaved, 4000);
+
+  const shareText = buildViralVerdictShareText(makePost(1, 5, '₹2,499'), 'https://chatr.chat/decide/1');
+  assert.ok(shareText.includes('REJECTED'));
+  assert.ok(shareText.includes('₹2,499'));
 });
