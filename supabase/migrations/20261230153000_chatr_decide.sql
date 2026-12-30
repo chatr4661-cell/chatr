@@ -228,7 +228,8 @@ CREATE POLICY "decision_options_insert_policy"
   ON public.decision_options FOR INSERT
   TO authenticated
   WITH CHECK (
-    EXISTS (
+    vote_count = 0
+    AND EXISTS (
       SELECT 1 FROM public.decision_posts p
       WHERE p.id = decision_options.post_id
         AND (p.author_id = auth.uid() OR p.allow_option_suggestions = true)
@@ -237,8 +238,9 @@ CREATE POLICY "decision_options_insert_policy"
     )
   );
 
--- Votes policies (STRICT ANONYMITY: non-authors can ONLY read their own vote row;
--- aggregate counts live on decision_options.vote_count & decision_posts.total_votes)
+-- Votes policies (STRICT ANONYMITY + INTEGRITY):
+-- 1. Individual vote rows are NEVER readable by anyone else on anonymous polls (not even the author).
+-- 2. Direct INSERT/UPDATE/DELETE are BLOCKED; all votes MUST go through submit_decision_vote().
 DROP POLICY IF EXISTS "decision_votes_select_policy" ON public.decision_votes;
 CREATE POLICY "decision_votes_select_policy"
   ON public.decision_votes FOR SELECT
@@ -249,22 +251,16 @@ CREATE POLICY "decision_votes_select_policy"
       SELECT 1 FROM public.decision_posts p
       WHERE p.id = decision_votes.post_id
         AND p.is_anonymous = false
-        AND (p.visibility = 'public' OR p.author_id = auth.uid())
+        AND p.visibility = 'public'
     )
   );
 
 DROP POLICY IF EXISTS "decision_votes_insert_policy" ON public.decision_votes;
-CREATE POLICY "decision_votes_insert_policy"
-  ON public.decision_votes FOR INSERT
-  TO authenticated
-  WITH CHECK (auth.uid() = user_id);
-
 DROP POLICY IF EXISTS "decision_votes_update_policy" ON public.decision_votes;
-CREATE POLICY "decision_votes_update_policy"
-  ON public.decision_votes FOR UPDATE
-  TO authenticated
-  USING (auth.uid() = user_id)
-  WITH CHECK (auth.uid() = user_id);
+DROP POLICY IF EXISTS "decision_votes_delete_policy" ON public.decision_votes;
+
+REVOKE INSERT, UPDATE, DELETE ON public.decision_votes FROM anon, authenticated;
+REVOKE UPDATE, DELETE ON public.decision_options FROM anon, authenticated;
 
 -- Comments policies
 DROP POLICY IF EXISTS "decision_comments_select_policy" ON public.decision_comments;
@@ -438,6 +434,48 @@ BEGIN
   );
 END;
 $$;
+
+REVOKE ALL ON FUNCTION public.submit_decision_vote(UUID, UUID, SMALLINT) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.submit_decision_vote(UUID, UUID, SMALLINT) TO authenticated;
+
+-- Trigger: prevent clients from spoofing denormalized counters on decision_posts
+CREATE OR REPLACE FUNCTION public.protect_decision_post_counters()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  IF current_user IN ('authenticated', 'anon') THEN
+    NEW.total_votes := OLD.total_votes;
+    NEW.total_comments := OLD.total_comments;
+    NEW.total_reactions := OLD.total_reactions;
+    NEW.total_saves := OLD.total_saves;
+    NEW.avg_rating := OLD.avg_rating;
+    NEW.author_id := OLD.author_id;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_protect_decision_post_counters ON public.decision_posts;
+CREATE TRIGGER trg_protect_decision_post_counters
+  BEFORE UPDATE ON public.decision_posts
+  FOR EACH ROW EXECUTE FUNCTION public.protect_decision_post_counters();
+
+-- Trigger: always force initial vote_count = 0 on new option inserts
+CREATE OR REPLACE FUNCTION public.force_decision_option_zero_votes()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  NEW.vote_count := 0;
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_force_decision_option_zero_votes ON public.decision_options;
+CREATE TRIGGER trg_force_decision_option_zero_votes
+  BEFORE INSERT ON public.decision_options
+  FOR EACH ROW EXECUTE FUNCTION public.force_decision_option_zero_votes();
 
 -- Trigger: keep total_comments counter synced & notify author
 CREATE OR REPLACE FUNCTION public.handle_decision_comment_insert()

@@ -11,6 +11,7 @@ import type { DecisionComment, DecisionPost, SIDecisionSummary } from './types';
 
 const POSITIVE_WORDS = ['buy', 'yes', 'great', 'good', 'love', 'worth', 'nice', 'awesome', 'best', 'clean', 'classic', 'stylish', 'recommend', 'go for'];
 const OBJECTION_WORDS = ['skip', 'no', 'expensive', 'overpriced', 'pricey', 'size', 'tight', 'small', 'large', 'cheap', 'quality', 'return', 'wait', 'avoid', 'color', 'colour', 'bad'];
+export const MIN_CONSENSUS_VOTES = 5;
 
 function parseNumericPrice(price?: string | null): number | null {
   if (!price) return null;
@@ -92,6 +93,9 @@ export function generateSIDecisionSummary(
     headline = 'Waiting for community responses';
     recommendation =
       'No votes or comments have been recorded yet. Share this decision with friends or a CHATR group to gather real opinions.';
+  } else if (post.poll_type !== 'open_opinion' && totalVotes > 0 && totalVotes < MIN_CONSENSUS_VOTES) {
+    headline = `Too early for consensus (${totalVotes}/${MIN_CONSENSUS_VOTES} votes so far)`;
+    recommendation = `Only ${totalVotes} ${totalVotes === 1 ? 'vote has' : 'votes have'} been recorded so far. SI will not declare a consensus until at least ${MIN_CONSENSUS_VOTES} people vote.`;
   } else if (post.poll_type === 'rating' && post.avg_rating != null) {
     headline = `Rated ${Number(post.avg_rating).toFixed(1)} / 5 across ${totalVotes} ${totalVotes === 1 ? 'vote' : 'votes'}`;
     if (post.avg_rating >= 4) {

@@ -98,3 +98,34 @@ test('SI Decision Summary never fabricates votes when empty', () => {
   assert.ok(summary.headline.toLowerCase().includes('waiting'));
   assert.ok(summary.priceComparison?.includes('Laptop A'));
 });
+
+test('SI Decision Summary refuses to declare consensus with fewer than 5 votes', () => {
+  const lowVotePost: DecisionPost = {
+    id: 'p3',
+    author_id: 'u1',
+    question: 'Should I switch jobs?',
+    poll_type: 'yes_no',
+    category: 'career',
+    visibility: 'public',
+    is_anonymous: true,
+    allow_option_suggestions: false,
+    status: 'open',
+    total_votes: 2,
+    total_comments: 0,
+    total_reactions: 0,
+    total_saves: 0,
+    expires_at: new Date(Date.now() + 86400000).toISOString(),
+    created_at: new Date().toISOString(),
+    options: [
+      { id: 'o1', post_id: 'p3', label: 'YES', position: 0, vote_count: 2 },
+      { id: 'o2', post_id: 'p3', label: 'NO', position: 1, vote_count: 0 },
+    ],
+    reactions: [],
+    saved_by_me: false,
+    followed_by_me: false,
+  };
+
+  const summary = generateSIDecisionSummary(lowVotePost, []);
+  assert.ok(summary.headline.toLowerCase().includes('too early'));
+  assert.ok(summary.recommendation.includes('will not declare a consensus'));
+});
