@@ -44,7 +44,7 @@ const RESERVED = new Set([
   'calls', 'capture', 'care', 'champions', 'chat', 'chat-ai', 'chatr', 'chatr-games', 'chatr-growth', 'chatr-home',
   'chatr-intelligence', 'chatr-os', 'chatr-plus', 'chatr-plus-subscribe', 'chatr-points', 'chatr-results', 'chatr-studio',
   'chatr-tutors', 'chatr-wallet', 'chatr-world', 'chronic-vitals', 'commercial', 'command-center', 'communities',
-  'community', 'connectors', 'contact', 'contacts', 'create-community', 'desktop', 'developer-portal',
+  'community', 'connectors', 'contact', 'contacts', 'create-community', 'decide', 'desktop', 'developer-portal',
   'device-management', 'dhandha', 'direct-chat', 'disclaimer', 'discover', 'doctor-onboarding', 'doctor-portal', 'download', 'earn',
   'ecosystem', 'emergency', 'emergency-services', 'expert-sessions', 'fame-cam', 'fame-leaderboard',
   'food-checkout', 'food-ordering', 'gateway', 'geo', 'geofence-history', 'geofences', 'global-contacts', 'growth', 'health',
