@@ -141,6 +141,8 @@ export const BUILD_GENERATED_EXCLUSIONS = new Set<string>([
   'src/pages/Index.tsx',
   'src/pages/admin/ModuleControlCenter.tsx',
   'supabase/migrations/20261022163000_module_control_center.sql',
+  // CHATR DECIDE — Social Decision-Making & Community Opinions
+  'supabase/migrations/20261230153000_chatr_decide.sql',
   // Background Push & Incoming Call Infrastructure & Mandatory App Gate
   'src/auth/config.ts',
   'src/auth/firebase.ts',

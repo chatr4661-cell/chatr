@@ -49,6 +49,7 @@ import { CommercialGatewayManager } from "./commercial/CommercialGatewayManager"
 const CommercialGatewayPage = React.lazy(() => import("./commercial/CommercialGatewayPage"));
 const InstantCallRoom = React.lazy(() => import("./growth/InstantCallRoom"));
 const BioChatLink = React.lazy(() => import("./growth/BioChatLink"));
+const DecidePage = React.lazy(() => import("./decide/DecidePage"));
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -268,6 +269,9 @@ const App = () => {
             <Route path="/call/:roomId" element={<LazyRoute component={InstantCallRoom} />} />
             <Route path="/meet/:roomId" element={<LazyRoute component={InstantCallRoom} />} />
             <Route path="/call" element={<LazyRoute component={InstantCallRoom} />} />
+            {/* CHATR DECIDE — Social Decision-Making & Community Opinions */}
+            <Route path="/decide" element={<LazyRoute component={DecidePage} />} />
+            <Route path="/decide/:postId" element={<LazyRoute component={DecidePage} />} />
             <Route path="/@:username" element={<LazyRoute component={BioChatLink} />} />
             <Route path="/m/:username" element={<LazyRoute component={BioChatLink} />} />
             <Route path="/.lovable/oauth/consent" element={<OAuthConsent />} />

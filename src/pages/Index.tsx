@@ -903,6 +903,32 @@ const Index = () => {
             {/* Quick Actions / Communication Dock */}
             <QuickActions />
 
+            {/* CHATR DECIDE — Social Decision-Making Entry Point */}
+            <button
+              onClick={() => navigate('/decide')}
+              className="w-full rounded-2xl border border-primary/25 bg-gradient-to-r from-primary/10 via-card to-emerald-500/10 hover:border-primary/50 p-3 sm:p-3.5 flex items-center justify-between gap-3 text-left transition shadow-xs group"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-primary to-emerald-600 flex items-center justify-center shrink-0 shadow-xs">
+                  <Sparkles className="w-5 h-5 text-white" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-sm font-bold text-foreground flex items-center gap-1.5">
+                    <span>CHATR DECIDE</span>
+                    <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-primary/15 text-primary">
+                      New
+                    </span>
+                  </div>
+                  <p className="text-xs text-muted-foreground truncate">
+                    Don&apos;t decide alone. Ask CHATR — share a link or photo for votes.
+                  </p>
+                </div>
+              </div>
+              <span className="shrink-0 px-3 py-1.5 rounded-full bg-primary text-primary-foreground text-xs font-semibold group-hover:scale-105 transition-transform">
+                Ask for Opinions
+              </span>
+            </button>
+
             {/* Recent Activity (FaceTime Recents & WhatsApp Chats with 1-tap call triggers) */}
             <RecentActivity />
 

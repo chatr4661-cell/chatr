@@ -1,0 +1,100 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { detectMerchant, isValidProductUrl } from './productExtractor';
+import { generateSIDecisionSummary } from './siAssistant';
+import type { DecisionPost } from './types';
+
+test('detectMerchant identifies supported e-commerce stores', () => {
+  assert.equal(detectMerchant('https://www.myntra.com/shirts/roadster/12345/buy'), 'Myntra');
+  assert.equal(detectMerchant('https://www.amazon.in/dp/B09G9FPHY6'), 'Amazon');
+  assert.equal(detectMerchant('https://www.flipkart.com/shirt/p/itm123'), 'Flipkart');
+  assert.equal(detectMerchant('https://www.ajio.com/item/460123'), 'Ajio');
+  assert.equal(isValidProductUrl('https://www.myntra.com/shirts'), true);
+  assert.equal(isValidProductUrl('javascript:alert(1)'), false);
+});
+
+test('SI Decision Summary grounds consensus strictly in actual votes and comments', () => {
+  const post: DecisionPost = {
+    id: 'p1',
+    author_id: 'u1',
+    question: 'Should I buy this shirt?',
+    poll_type: 'yes_no',
+    category: 'shopping',
+    visibility: 'public',
+    is_anonymous: false,
+    allow_option_suggestions: true,
+    status: 'open',
+    total_votes: 10,
+    total_comments: 2,
+    total_reactions: 0,
+    total_saves: 0,
+    expires_at: new Date(Date.now() + 86400000).toISOString(),
+    created_at: new Date().toISOString(),
+    options: [
+      { id: 'o1', post_id: 'p1', label: 'YES — Buy it', price: '₹1,299', position: 0, vote_count: 8 },
+      { id: 'o2', post_id: 'p1', label: 'NO — Skip it', price: '₹1,299', position: 1, vote_count: 2 },
+    ],
+    reactions: [],
+    saved_by_me: false,
+    followed_by_me: false,
+  };
+
+  const summary = generateSIDecisionSummary(post, [
+    {
+      id: 'c1',
+      post_id: 'p1',
+      user_id: 'u2',
+      body: 'Love the colour and design, definitely worth it!',
+      helpful_count: 0,
+      created_at: new Date().toISOString(),
+    },
+    {
+      id: 'c2',
+      post_id: 'p1',
+      user_id: 'u3',
+      body: 'Looks great but maybe pick one size larger.',
+      helpful_count: 0,
+      created_at: new Date().toISOString(),
+    },
+  ]);
+
+  assert.equal(summary.topChoicePercent, 80);
+  assert.equal(summary.topChoiceLabel, 'YES — Buy it');
+  assert.equal(summary.dataGrounded, true);
+  assert.ok(summary.headline.includes('80%'));
+  assert.ok(summary.keyReasons.length >= 1);
+  assert.ok(summary.commonObjections.length >= 1);
+});
+
+test('SI Decision Summary never fabricates votes when empty', () => {
+  const emptyPost: DecisionPost = {
+    id: 'p2',
+    author_id: 'u1',
+    question: 'Laptop A or Laptop B?',
+    poll_type: 'this_or_that',
+    category: 'technology',
+    visibility: 'public',
+    is_anonymous: true,
+    allow_option_suggestions: true,
+    status: 'open',
+    total_votes: 0,
+    total_comments: 0,
+    total_reactions: 0,
+    total_saves: 0,
+    expires_at: new Date(Date.now() + 86400000).toISOString(),
+    created_at: new Date().toISOString(),
+    options: [
+      { id: 'o1', post_id: 'p2', label: 'Laptop A', price: '₹55,000', position: 0, vote_count: 0 },
+      { id: 'o2', post_id: 'p2', label: 'Laptop B', price: '₹62,000', position: 1, vote_count: 0 },
+    ],
+    reactions: [],
+    saved_by_me: false,
+    followed_by_me: false,
+  };
+
+  const summary = generateSIDecisionSummary(emptyPost, []);
+  assert.equal(summary.totalRespondents, 0);
+  assert.equal(summary.topChoicePercent, null);
+  assert.ok(summary.headline.toLowerCase().includes('waiting'));
+  assert.ok(summary.priceComparison?.includes('Laptop A'));
+});

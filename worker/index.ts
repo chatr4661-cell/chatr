@@ -490,6 +490,124 @@ async function handleCallRoomSSR(request: Request, env: Env, roomPath: string): 
 }
 
 /* ========================================================================= */
+/* 3C. CHATR DECIDE — SAFE PRODUCT URL METADATA EXTRACTOR                    */
+/* ========================================================================= */
+function isPrivateHostname(hostname: string): boolean {
+  const h = hostname.toLowerCase();
+  if (h === 'localhost' || h === '::1' || h.endsWith('.local') || h.endsWith('.internal')) return true;
+  if (/^127\.|^10\.|^192\.168\.|^169\.254\.|^0\./.test(h)) return true;
+  if (/^172\.(1[6-9]|2\d|3[01])\./.test(h)) return true;
+  return false;
+}
+
+function extractMetaContent(html: string, key: string): string | null {
+  const patterns = [
+    new RegExp(`<meta[^>]+(?:property|name)=["']${key}["'][^>]+content=["']([^"']+)["']`, 'i'),
+    new RegExp(`<meta[^>]+content=["']([^"']+)["'][^>]+(?:property|name)=["']${key}["']`, 'i'),
+  ];
+  for (const re of patterns) {
+    const m = html.match(re);
+    if (m?.[1]) return m[1].trim();
+  }
+  return null;
+}
+
+async function handleDecideExtractProduct(request: Request): Promise<Response> {
+  if (request.method === 'OPTIONS') {
+    return new Response(null, { status: 204, headers: CORS_HEADERS });
+  }
+  if (request.method !== 'POST') {
+    return new Response(JSON.stringify({ error: 'Method not allowed' }), {
+      status: 405,
+      headers: { 'Content-Type': 'application/json', ...CORS_HEADERS },
+    });
+  }
+
+  try {
+    const body: any = await request.json().catch(() => ({}));
+    const rawUrl = String(body?.url || '').trim();
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+      return new Response(JSON.stringify({ error: 'Only HTTP/HTTPS URLs are allowed' }), {
+        status: 400,
+        headers: { 'Content-Type': 'application/json', ...CORS_HEADERS },
+      });
+    }
+    if (isPrivateHostname(parsed.hostname)) {
+      return new Response(JSON.stringify({ error: 'Private hosts are not permitted' }), {
+        status: 400,
+        headers: { 'Content-Type': 'application/json', ...CORS_HEADERS },
+      });
+    }
+
+    const host = parsed.hostname.replace(/^www\./i, '').toLowerCase();
+    const merchant = host.includes('myntra')
+      ? 'Myntra'
+      : host.includes('amazon') || host === 'amzn.in'
+        ? 'Amazon'
+        : host.includes('flipkart')
+          ? 'Flipkart'
+          : host.includes('ajio')
+            ? 'Ajio'
+            : host.split('.')[0].charAt(0).toUpperCase() + host.split('.')[0].slice(1);
+
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 5000);
+    const res = await fetch(rawUrl, {
+      signal: controller.signal,
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (compatible; CHATR-DecideBot/1.0; +https://chatr.chat)',
+        Accept: 'text/html,application/xhtml+xml',
+      },
+      redirect: 'follow',
+    });
+    clearTimeout(timeout);
+
+    if (!res.ok) {
+      return new Response(JSON.stringify({ url: rawUrl, merchant, extracted: false }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json', ...CORS_HEADERS },
+      });
+    }
+
+    const html = (await res.text()).slice(0, 120000);
+    const ogTitle =
+      extractMetaContent(html, 'og:title') ||
+      extractMetaContent(html, 'twitter:title') ||
+      html.match(/<title[^>]*>([^<]{3,160})<\/title>/i)?.[1]?.trim() ||
+      null;
+    const ogImage = extractMetaContent(html, 'og:image') || extractMetaContent(html, 'twitter:image');
+    const metaPrice =
+      extractMetaContent(html, 'product:price:amount') ||
+      extractMetaContent(html, 'og:price:amount');
+    const metaCurrency = extractMetaContent(html, 'product:price:currency') || '₹';
+    const priceMatch = !metaPrice ? html.match(/(?:₹|Rs\.?\s?|INR\s?)([0-9][0-9,]{1,7})/) : null;
+    const price = metaPrice
+      ? `${metaCurrency === 'INR' ? '₹' : metaCurrency}${metaPrice}`
+      : priceMatch
+        ? `₹${priceMatch[1]}`
+        : null;
+
+    return new Response(
+      JSON.stringify({
+        url: rawUrl,
+        title: ogTitle,
+        image_url: ogImage,
+        price,
+        merchant,
+        extracted: Boolean(ogTitle || ogImage || price),
+      }),
+      { status: 200, headers: { 'Content-Type': 'application/json', ...CORS_HEADERS } }
+    );
+  } catch {
+    return new Response(JSON.stringify({ extracted: false }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json', ...CORS_HEADERS },
+    });
+  }
+}
+
+/* ========================================================================= */
 /* 4. SCHEDULED CRON TRIGGERS (10-minute queue execution)                    */
 /* ========================================================================= */
 async function processScheduledJobs(env: Env): Promise<void> {
@@ -534,6 +652,10 @@ export default {
 
     if (path === '/api/fcm-notify' || path === '/api/fcm-notify/') {
       return handleFcmNotify(request, env);
+    }
+
+    if (path === '/api/decide/extract-product' || path === '/api/decide/extract-product/') {
+      return handleDecideExtractProduct(request);
     }
 
     // Dynamic OpenGraph preview cards for shared call room links (/call/:roomId, /meet/:roomId)
